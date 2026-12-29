@@ -4,11 +4,11 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-# Automatically find the folder where this script is saved
+
 script_dir = os.path.dirname(os.path.abspath(__file__))
 file_path = os.path.join(script_dir, "koenigsee.sgt")
 
-# Download the dataset automatically if it is not in the folder
+
 if not os.path.exists(file_path):
     url = "https://raw.githubusercontent.com/gimli-org/example-data/master/traveltime/koenigsee.sgt"
     print("Downloading koenigsee.sgt...")
@@ -22,7 +22,7 @@ n_sensors = int(lines[0].split()[0])
 sensor_lines = lines[2 : 2 + n_sensors]
 sensors = np.array([[float(val) for val in row.split()[:2]] for row in sensor_lines])
 
-# Bottom section: Travel-time picks (shot s, geophone g, travel time t)
+
 data_start = 2 + n_sensors
 n_data = int(lines[data_start].split()[0])
 pick_lines = lines[data_start + 2 : data_start + 2 + n_data]
@@ -35,33 +35,29 @@ for row in pick_lines:
     t_val = float(parts[2])    # Travel time in seconds
     picks.append((s_idx, g_idx, t_val))
 
-# Put into a Pandas DataFrame
+
 df = pd.DataFrame(picks, columns=["Shot_ID", "Geophone_ID", "Time_s"])
 
-# Attach real x-positions (in meters) and calculate source-receiver Offset
+
 df["Shot_x"] = sensors[df["Shot_ID"], 0]
 df["Geo_x"] = sensors[df["Geophone_ID"], 0]
 df["Offset_m"] = np.abs(df["Geo_x"] - df["Shot_x"])
 
 print(f"Loaded {len(df)} real field picks from {df['Shot_ID'].nunique()} shots.")
 
-# ---------------------------------------------------------
-# 2. Pick One Shot (the first shot at the start of the line)
-# ---------------------------------------------------------
+
 first_shot_id = df["Shot_ID"].min()
 shot_df = df[df["Shot_ID"] == first_shot_id].sort_values("Offset_m")
 
-# Separate Direct Wave (near offsets) and Refracted Wave (far offsets)
-# Tip: Look at the plotted curve first; adjust split_offset if the bend is elsewhere
+
 split_offset = 15.0  # meters
 direct = shot_df[shot_df["Offset_m"] <= split_offset]
 refracted = shot_df[shot_df["Offset_m"] > split_offset]
 
-# Fit straight lines (t = slope * x + intercept)
+
 m1, c1 = np.polyfit(direct["Offset_m"], direct["Time_s"], 1)
 m2, t_i = np.polyfit(refracted["Offset_m"], refracted["Time_s"], 1)
 
-# Calculate velocities (inverse of slope), depth (h), and crossover distance (x_c)
 v1 = 1 / m1
 v2 = 1 / m2
 depth = (t_i * v1 * v2) / (2 * np.sqrt(v2**2 - v1**2))
@@ -74,12 +70,9 @@ print(f"Intercept Time (t_i):  {t_i:.4f} s")
 print(f"Crossover Distance:    {x_c:.2f} m")
 print(f"Estimated Depth (h):   {depth:.2f} m")
 
-# ---------------------------------------------------------
-# 3. Plot: Full Multi-Shot Field Survey + Shot 1 Analysis
-# ---------------------------------------------------------
+
 fig, axes = plt.subplots(1, 2, figsize=(13, 5))
 
-# Left Plot: All shots in the real field survey
 for sid, group in df.groupby("Shot_ID"):
     group = group.sort_values("Geo_x")
     axes[0].plot(group["Geo_x"], group["Time_s"], marker=".", markersize=3, linewidth=0.8)
@@ -89,7 +82,6 @@ axes[0].set_xlabel("Geophone Position along Profile (m)")
 axes[0].set_ylabel("First-Arrival Travel Time (s)")
 axes[0].grid(True, linestyle="--", alpha=0.5)
 
-# Right Plot: 2-Layer Velocity & Depth Fit on Shot 1
 axes[1].scatter(direct["Offset_m"], direct["Time_s"], color="blue", s=25, label="Direct Wave Picks")
 axes[1].scatter(refracted["Offset_m"], refracted["Time_s"], color="red", s=25, label="Refracted Wave Picks")
 
